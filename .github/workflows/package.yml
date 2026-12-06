@@ -139,15 +139,24 @@ jobs:
           cd candidate
           archive="telegram-${TAG#v}.tar.gz"
           sha256sum --check "$archive.sha256"
-          if ! gh release view "$TAG" --json isDraft --jq '.isDraft' > "$RUNNER_TEMP/draft-status"; then
+          if ! gh release view "$TAG" --json isDraft,assets > "$RUNNER_TEMP/release.json"; then
             gh release create "$TAG" --verify-tag --draft --title "Telegram $TAG" --generate-notes
-            printf 'true\n' > "$RUNNER_TEMP/draft-status"
+            gh release view "$TAG" --json isDraft,assets > "$RUNNER_TEMP/release.json"
           fi
-          if [[ $(cat "$RUNNER_TEMP/draft-status") == true ]]; then
-            gh release upload "$TAG" "$archive" "$archive.sha256" --clobber
+
+          release_files=$(mktemp -d)
+          missing=()
+          for asset in "$archive" "$archive.sha256"; do
+            if jq -e --arg name "$asset" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/release.json" >/dev/null; then
+              gh release download "$TAG" --pattern "$asset" --dir "$release_files"
+              cmp "$asset" "$release_files/$asset"
+            else
+              missing+=("$asset")
+            fi
+          done
+          if ((${#missing[@]})); then
+            gh release upload "$TAG" "${missing[@]}"
+          fi
+          if jq -e '.isDraft' "$RUNNER_TEMP/release.json" >/dev/null; then
             gh release edit "$TAG" --draft=false --latest
-          else
-            release_files=$(mktemp -d)
-            gh release download "$TAG" --pattern "$archive" --dir "$release_files"
-            cmp "$archive" "$release_files/$archive"
           fi
