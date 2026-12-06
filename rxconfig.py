@@ -24,6 +24,7 @@ database = data_dir / "telegram.db"
 
 config = rx.Config(
     app_name="telegram",
+    show_built_with_reflex=False,
     db_url=f"sqlite:///{database}",
     async_db_url=f"sqlite+aiosqlite:///{database}",
     frontend_packages=["@pioneercompany/app-sdk@0.7.1"],
