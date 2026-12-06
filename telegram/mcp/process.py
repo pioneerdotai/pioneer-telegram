@@ -39,7 +39,10 @@ class TelegramProcess:
                 raise ValueError("Telegram API credentials are missing.")
             data = Path(os.getenv("APP_DATA") or ".data").resolve()
             env["APP_DATA"] = str(data)
-            env["PYTHONPATH"] = str(Path(__file__).resolve().parents[2])
+            module_root = str(Path(__file__).resolve().parents[2])
+            env["PYTHONPATH"] = os.pathsep.join(
+                filter(None, (module_root, os.environ.get("PYTHONPATH")))
+            )
             env["XDG_STATE_HOME"] = str(data)
             env["PYTHON_DOTENV_DISABLED"] = "1"
             env["MCP_TRANSPORT"] = "stdio"

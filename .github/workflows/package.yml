@@ -1,0 +1,153 @@
+name: Package Telegram
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telegram-release
+  cancel-in-progress: false
+
+jobs:
+  dependencies:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.13.8'
+          enable-cache: false
+      - run: packaging/dependencies.sh "$RUNNER_TEMP/dependencies"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-${{ matrix.arch }}
+          path: ${{ runner.temp }}/dependencies/python
+          if-no-files-found: error
+
+  package:
+    needs: dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      REFLEX_ENV_MODE: prod
+      PIONEER_PACKAGE_BUILD: '1'
+      REFLEX_API_URL: http://localhost:3000
+      REFLEX_TELEMETRY_ENABLED: 'false'
+      PYTHON_DOTENV_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.13.8'
+          enable-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: '1.4.3'
+      - name: Validate release version
+        run: |
+          python3 - <<'PY'
+          import json, os, tomllib
+          from pathlib import Path
+          version = json.loads(Path("app.json").read_text())["version"]
+          if version != tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]:
+              raise SystemExit("Package and app versions must match")
+          if os.environ["GITHUB_REF_TYPE"] == "tag" and os.environ["GITHUB_REF_NAME"] != f"v{version}":
+              raise SystemExit("Release tag must match the app version")
+          PY
+      - name: Build production frontend
+        run: |
+          uv sync --locked --no-dev --python 3.15.2
+          uv run --no-sync reflex export --frontend-only --no-zip
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-amd64
+          path: dependencies/amd64/python
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-arm64
+          path: dependencies/arm64/python
+      - name: Assemble package
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: python3 packaging/package.py --web .web --payloads dependencies
+      - uses: actions/upload-artifact@v4
+        with:
+          name: telegram-package
+          path: dist/telegram-*.tar.gz*
+          if-no-files-found: error
+          compression-level: 0
+
+  smoke:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: telegram-package
+          path: candidate
+      - run: packaging/smoke.sh "${{ matrix.arch }}"
+
+  release:
+    name: Publish GitHub release
+    needs: smoke
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: telegram-package
+          path: candidate
+      - name: Publish GitHub release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd candidate
+          archive="telegram-${TAG#v}.tar.gz"
+          sha256sum --check "$archive.sha256"
+          if ! gh release view "$TAG" --json isDraft --jq '.isDraft' > "$RUNNER_TEMP/draft-status"; then
+            gh release create "$TAG" --verify-tag --draft --title "Telegram $TAG" --generate-notes
+            printf 'true\n' > "$RUNNER_TEMP/draft-status"
+          fi
+          if [[ $(cat "$RUNNER_TEMP/draft-status") == true ]]; then
+            gh release upload "$TAG" "$archive" "$archive.sha256" --clobber
+            gh release edit "$TAG" --draft=false --latest
+          else
+            release_files=$(mktemp -d)
+            gh release download "$TAG" --pattern "$archive" --dir "$release_files"
+            cmp "$archive" "$release_files/$archive"
+          fi

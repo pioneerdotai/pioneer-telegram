@@ -5,6 +5,7 @@ import reflex as rx
 from dotenv import dotenv_values
 
 from telegram.pioneer.dev import PioneerDevPlugin
+from telegram.pioneer.production import PioneerProductionPlugin
 
 if "PIONEER_BOOTSTRAP" not in os.environ:
     local_env = dotenv_values(Path(__file__).with_name(".env"))
@@ -28,6 +29,7 @@ config = rx.Config(
     frontend_packages=["@pioneercompany/app-sdk@0.7.1"],
     plugins=[
         PioneerDevPlugin(),
+        PioneerProductionPlugin(),
         rx.plugins.SitemapPlugin(),
         rx.plugins.TailwindV4Plugin(),
         rx.plugins.RadixThemesPlugin(theme=rx.theme(accent_color="gray")),

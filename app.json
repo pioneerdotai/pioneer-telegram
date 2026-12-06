@@ -10,7 +10,7 @@
   "runtime": {
     "environment": "python",
     "cwd": "runtime",
-    "command": ["uv", "run", "--locked", "reflex", "run", "--env", "prod", "--single-port", "--backend-port", "3000"],
+    "command": ["/app/runtime/packaging/start.sh"],
     "port": 3000,
     "readiness": { "path": "/healthz" }
   },
