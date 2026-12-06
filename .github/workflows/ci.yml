@@ -12,7 +12,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      APP_DATA: ${{ runner.temp }}/telegram-ci-data
       REFLEX_ENV_MODE: prod
       PIONEER_PACKAGE_BUILD: '1'
       REFLEX_API_URL: http://localhost:3000
@@ -30,9 +29,12 @@ jobs:
         with:
           bun-version: '1.4.3'
       - run: uv sync --locked --no-dev --python 3.15.2
+      - name: Set up temporary app storage
+        run: |
+          mkdir -p "$RUNNER_TEMP/telegram-ci-data"
+          printf 'APP_DATA=%s\n' "$RUNNER_TEMP/telegram-ci-data" >> "$GITHUB_ENV"
       - name: Verify SQLite migrations
         run: |
-          mkdir -p "$APP_DATA"
           uv run --no-sync alembic upgrade head
           uv run --no-sync alembic check
           uv run --no-sync alembic downgrade base
