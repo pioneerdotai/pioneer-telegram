@@ -3,6 +3,9 @@
 import asyncio
 import json
 import os
+from contextlib import suppress
+
+from telethon.errors import AuthKeyNotFound, RPCError, UnauthorizedError
 
 from telegram.sessions.client import REVOKED_ERRORS
 from telegram.sessions.health import observe, store_status, verify_authorization
@@ -20,14 +23,23 @@ async def main() -> None:
             session_id = session_ids[label]
             session = os.environ[f"TELEGRAM_SESSION_STRING_{label}"]
             try:
-                await original_connect(label, client)
-            except REVOKED_ERRORS:
-                await store_status(session_id, session, SessionStatus.REVOKED)
-                raise
-            except Exception:
-                await store_status(session_id, session, await verify_authorization(client))
-                raise
-            await store_status(session_id, session, SessionStatus.ACTIVE)
+                async with asyncio.timeout(15):
+                    try:
+                        await original_connect(label, client)
+                    except RuntimeError:
+                        status = await verify_authorization(client)
+                    else:
+                        status = SessionStatus.ACTIVE
+            except REVOKED_ERRORS + (UnauthorizedError,):
+                status = SessionStatus.REVOKED
+            except (AuthKeyNotFound, OSError, RPCError, TimeoutError):
+                status = SessionStatus.DISCONNECTED
+            await store_status(session_id, session, status)
+            if status != SessionStatus.ACTIVE:
+                runner.clients.pop(label, None)
+                with suppress(OSError, RPCError):
+                    await client.disconnect()
+                return
             tasks.append(observers.create_task(observe(session_id, session, client)))
 
         runner._connect_authorized_client = connect

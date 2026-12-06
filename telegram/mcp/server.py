@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import suppress
 from weakref import WeakKeyDictionary
 
 import anyio
@@ -10,7 +11,7 @@ from pioneer_app_sdk import PioneerError
 from pioneer_app_sdk.asgi import authenticate_request
 
 from telegram.mcp.process import upstream
-from telegram.mcp.sessions import has_account_sessions
+from telegram.mcp.sessions import account_sessions
 
 
 MCP_PATH = "/api/mcp"
@@ -26,7 +27,7 @@ class TelegramMcpServer(Server):
 
 server = TelegramMcpServer("pioneer-telegram")
 transport = StreamableHTTPSessionManager(app=server, json_response=True)
-catalogs: WeakKeyDictionary[ServerSession, bool] = WeakKeyDictionary()
+catalogs: WeakKeyDictionary[ServerSession, frozenset[int]] = WeakKeyDictionary()
 
 EMPTY_ACCOUNTS = types.Tool(
     name="list_accounts",
@@ -37,13 +38,18 @@ EMPTY_ACCOUNTS = types.Tool(
 async def watch_tool_catalogs() -> None:
     while True:
         await asyncio.sleep(5)
-        if not catalogs:
+        if not catalogs and upstream.task is None:
             continue
-        available = await has_account_sessions()
+        async with upstream.lock:
+            sessions = await account_sessions()
+            if upstream.task is not None and sessions != upstream.sessions:
+                with suppress(RuntimeError):
+                    await upstream.current(sessions)
+        session_ids = frozenset(session_id for session_id, _ in sessions.values())
         # A client may still be opening its GET stream. Keep notifying it
         # until it has successfully fetched the new catalog.
-        for session, listed_with_account in list(catalogs.items()):
-            if available != listed_with_account:
+        for session, listed_session_ids in list(catalogs.items()):
+            if session_ids != listed_session_ids:
                 try:
                     await session.send_tool_list_changed()
                 except (anyio.ClosedResourceError, anyio.BrokenResourceError):
@@ -56,14 +62,14 @@ async def list_tools() -> list[types.Tool]:
         client = await upstream.current()
         session = server.request_context.session
         if client is None:
-            catalogs[session] = False
+            catalogs[session] = frozenset()
             return [EMPTY_ACCOUNTS]
         result = await client.list_tools()
         tools = list(result.tools)
         while result.nextCursor:
             result = await client.list_tools(cursor=result.nextCursor)
             tools.extend(result.tools)
-        catalogs[session] = True
+        catalogs[session] = frozenset(session_id for session_id, _ in upstream.sessions.values())
         return tools
 
 
@@ -80,10 +86,22 @@ async def call_tool(name: str, arguments: dict) -> types.CallToolResult:
     async with upstream.lock:
         client = await upstream.current()
         if client is not None:
+            account = arguments.get("account")
+            if isinstance(account, str) and account.lower() not in upstream.sessions:
+                return types.CallToolResult(
+                    content=[types.TextContent(
+                        type="text",
+                        text="This account is unavailable to MCP. Check its status in the Telegram app.",
+                    )],
+                    isError=True,
+                )
             return await client.call_tool(name, arguments)
         if name != EMPTY_ACCOUNTS.name:
             return types.CallToolResult(
-                content=[types.TextContent(type="text", text="No connected Telegram accounts.")],
+                content=[types.TextContent(
+                    type="text",
+                    text="No connected accounts. Open the Telegram app in Pioneer to connect or reconnect an account.",
+                )],
                 isError=True,
             )
         return types.CallToolResult(

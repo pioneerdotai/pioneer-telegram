@@ -25,7 +25,6 @@ def account_card(account: rx.Var[AccountRow]) -> rx.Component:
                         color_scheme=rx.match(
                             account["status"],
                             ("Connected", "green"),
-                            ("Disconnected", "amber"),
                             ("Reconnect required", "red"),
                             ("MCP disabled", "blue"),
                             "gray",
@@ -47,7 +46,12 @@ def account_card(account: rx.Var[AccountRow]) -> rx.Component:
         ),
         rx.context_menu.content(
             rx.cond(
-                account["signed_in"],
+                account["can_reconnect"],
+                item("Reconnect", "refresh-cw", "reconnect"),
+                rx.cond(~account["connected"], item("Sign in", "log-in", "sign_in")),
+            ),
+            rx.cond(
+                account["connected"],
                 rx.fragment(
                     item("Sign out", "log-out", "sign_out"),
                     rx.cond(
@@ -56,7 +60,6 @@ def account_card(account: rx.Var[AccountRow]) -> rx.Component:
                         item("Enable for MCP", "eye", "enable"),
                     ),
                 ),
-                item("Sign in", "log-in", "sign_in"),
             ),
             rx.context_menu.separator(),
             item("Delete account", "trash-2", "delete"),

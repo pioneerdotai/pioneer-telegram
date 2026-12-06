@@ -15,4 +15,8 @@ app = rx.App(
     stylesheets=["/styles.css"],
 )
 
-app.add_page(index, title="Telegram", on_load=AccountsState.load_accounts)
+app.add_page(
+    index,
+    title="Telegram",
+    on_load=[AccountsState.load_accounts, AccountsState.observe_sessions, AccountsState.watch_accounts],
+)

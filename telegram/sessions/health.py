@@ -2,7 +2,7 @@ import asyncio
 
 from sqlalchemy import update
 from telethon import functions
-from telethon.errors import RPCError
+from telethon.errors import AuthKeyNotFound, RPCError, UnauthorizedError
 
 from telegram.sessions.client import REVOKED_ERRORS
 from telegram.storage.db import Session
@@ -30,29 +30,26 @@ async def verify_authorization(client) -> SessionStatus:
         return SessionStatus.DISCONNECTED
     try:
         await asyncio.wait_for(client(functions.updates.GetStateRequest()), timeout=10)
-    except REVOKED_ERRORS:
+    except REVOKED_ERRORS + (UnauthorizedError,):
         return SessionStatus.REVOKED
-    except (OSError, RPCError, TimeoutError):
+    except (AuthKeyNotFound, OSError, RPCError, TimeoutError):
         return SessionStatus.DISCONNECTED
     return SessionStatus.ACTIVE
 
 
 async def observe(session_id: int, session: str, client) -> None:
-    status = SessionStatus.ACTIVE
-    while status != SessionStatus.REVOKED:
+    while True:
         if client.is_connected():
             try:
                 await asyncio.wait_for(asyncio.shield(client.disconnected), PROBE_INTERVAL)
             except TimeoutError:
                 pass
-            except REVOKED_ERRORS:
+            except REVOKED_ERRORS + (UnauthorizedError,):
                 await store_status(session_id, session, SessionStatus.REVOKED)
                 return
-            except (OSError, RPCError):
+            except (AuthKeyNotFound, OSError, RPCError):
                 pass
-        else:
-            await asyncio.sleep(PROBE_INTERVAL)
         status = await verify_authorization(client)
         await store_status(session_id, session, status)
-        if status == SessionStatus.DISCONNECTED and client.is_connected():
-            await asyncio.sleep(PROBE_INTERVAL)
+        if status != SessionStatus.ACTIVE:
+            return

@@ -13,26 +13,27 @@ class AccountRow(TypedDict):
     username: str
     phone: str
     status: str
-    signed_in: bool
+    connected: bool
     mcp_enabled: bool
+    can_reconnect: bool
 
 
 async def list_accounts() -> list[AccountRow]:
     sessions = TelegramAccount.sessions
-    signed_in = sessions.any(TelegramSession.status != SessionStatus.REVOKED)
+    connected = sessions.any(TelegramSession.status == SessionStatus.ACTIVE)
     status = case(
         (~sessions.any(), "Signed out"),
-        (~signed_in, "Reconnect required"),
+        (~connected, "Reconnect required"),
         (~TelegramAccount.mcp_enabled, "MCP disabled"),
-        (sessions.any(TelegramSession.status == SessionStatus.ACTIVE), "Connected"),
-        else_="Disconnected",
+        else_="Connected",
     )
     async with Session() as db:
         rows = await db.execute(
             select(
                 TelegramAccount.id, TelegramAccount.display_name, TelegramAccount.phone,
                 TelegramAccount.username,
-                status, signed_in, TelegramAccount.mcp_enabled,
+                status, connected, TelegramAccount.mcp_enabled,
+                (sessions.any() & ~connected).label("can_reconnect"),
             )
             .order_by(TelegramAccount.id)
         )
@@ -43,10 +44,11 @@ async def list_accounts() -> list[AccountRow]:
                 "username": username or "",
                 "phone": f"+{phone.removeprefix('+')}" if phone else "",
                 "status": account_status,
-                "signed_in": authorized,
+                "connected": active,
                 "mcp_enabled": enabled,
+                "can_reconnect": can_reconnect,
             }
-            for account_id, name, phone, username, account_status, authorized, enabled in rows
+            for account_id, name, phone, username, account_status, active, enabled, can_reconnect in rows
         ]
 
 
@@ -73,22 +75,30 @@ async def store_authorized_session(
             )
             if expected_user_id != telegram_user_id:
                 raise ValueError("The signed-in user does not match the selected account.")
+            await db.execute(
+                delete(TelegramSession).where(
+                    TelegramSession.account_id == expected_account_id,
+                    TelegramSession.status != SessionStatus.ACTIVE,
+                )
+            )
         account_id = (await db.execute(statement)).scalar_one()
         db.add(TelegramSession(account_id=account_id, session=session))
 
 
-async def account_with_sessions(account_id: int) -> tuple[str | None, list[tuple[int, str]]] | None:
+async def account_with_sessions(
+    account_id: int,
+) -> tuple[str | None, list[tuple[int, str, str]]] | None:
     async with Session() as db:
         account = await db.get(TelegramAccount, account_id)
         if account is None:
             return None
         sessions = await db.execute(
-            select(TelegramSession.id, TelegramSession.session).where(
+            select(TelegramSession.id, TelegramSession.session, TelegramSession.status).where(
                 TelegramSession.account_id == account_id,
                 TelegramSession.status != SessionStatus.REVOKED,
             )
         )
-        return account.phone, [(session_id, session) for session_id, session in sessions]
+        return account.phone, [(session_id, session, status) for session_id, session, status in sessions]
 
 
 async def set_mcp_enabled(account_id: int, enabled: bool) -> None:

@@ -1,8 +1,11 @@
+import asyncio
 import json
 import re
+from contextlib import suppress
 from time import time
 
 import reflex as rx
+from reflex.utils.prerequisites import get_app
 from sqlalchemy.exc import SQLAlchemyError
 from telethon.errors import (
     FloodWaitError,
@@ -19,6 +22,9 @@ from telegram.accounts.service import AccountActionError, manage_account, save_a
 from telegram.mcp.process import start_session_observers
 from telegram.pioneer.dev.identity import verified_dev_user
 from telegram.sessions.client import login_client
+
+
+ACCOUNT_REFRESH_INTERVAL = 5
 
 
 class AccountsState(rx.State):
@@ -39,18 +45,53 @@ class AccountsState(rx.State):
     _dev_proof: str = ""
     _login_account_id: int | None = None
     _pending_action: tuple[int, str] | None = None
+    _account_watch_sid: str = ""
 
     @rx.event
     async def load_accounts(self):
+        await self._refresh_accounts()
+
+    async def _refresh_accounts(self):
         try:
-            self.accounts = await list_accounts()
-            self.list_error = ""
+            accounts = await list_accounts()
         except SQLAlchemyError:
-            self.list_error = "Could not load Telegram accounts."
+            if not self.list_error:
+                self.list_error = "Could not load Telegram accounts."
+        else:
+            if accounts != self.accounts:
+                self.accounts = accounts
+            if self.list_error:
+                self.list_error = ""
+
+    @rx.event(background=True)
+    async def watch_accounts(self):
+        namespace = get_app().app.event_namespace
+        token = self.router.session.client_token
+        sid = namespace.token_to_sid.get(token)
+        if sid is None:
+            return
+
+        async with self:
+            if self._account_watch_sid == sid:
+                return
+            self._account_watch_sid = sid
+
+        try:
+            while namespace.token_to_sid.get(token) == sid:
+                await asyncio.sleep(ACCOUNT_REFRESH_INTERVAL)
+                async with self:
+                    if namespace.token_to_sid.get(token) != sid:
+                        return
+                    await self._refresh_accounts()
+        finally:
+            async with self:
+                if self._account_watch_sid == sid:
+                    self._account_watch_sid = ""
 
     @rx.event(background=True)
     async def observe_sessions(self):
-        await start_session_observers()
+        with suppress(SQLAlchemyError):
+            await start_session_observers()
 
     def _reset_login(self):
         self.stage = "phone"
@@ -98,7 +139,7 @@ class AccountsState(rx.State):
 
     @rx.event
     async def account_action(self, account_id: int, action: str):
-        if self.busy or action not in ("sign_in", "sign_out", "enable", "disable", "delete"):
+        if self.busy or action not in ("sign_in", "reconnect", "sign_out", "enable", "disable", "delete"):
             return
         self.action_error = ""
         if not self._pioneer_user():
@@ -110,7 +151,7 @@ class AccountsState(rx.State):
         try:
             # The account list and MCP share this installation's accounts.
             phone = await manage_account(account_id, action)
-            if action == "sign_in":
+            if action in ("sign_in", "reconnect"):
                 self._reset_login()
                 self.login_phone = f"+{phone.removeprefix('+')}" if phone else ""
                 self._login_account_id = account_id
@@ -123,7 +164,7 @@ class AccountsState(rx.State):
             self.action_error = "Could not update this Telegram account. Check the connection and try again."
         finally:
             self.busy = False
-        if action != "sign_in":
+        if action not in ("sign_in", "reconnect"):
             yield AccountsState.load_accounts
             yield AccountsState.observe_sessions
 

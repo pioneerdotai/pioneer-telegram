@@ -6,6 +6,7 @@ from telethon import TelegramClient, functions, utils
 from telegram.accounts import repository
 from telegram.mcp.process import upstream
 from telegram.sessions.client import REVOKED_ERRORS, login_client
+from telegram.storage.models import SessionStatus
 
 
 class AccountActionError(Exception):
@@ -39,15 +40,21 @@ async def manage_account(account_id: int, action: str) -> str:
         if account is None:
             raise AccountActionError("This Telegram account is no longer available.")
         phone, sessions = account
+        connected = any(status == SessionStatus.ACTIVE for _, _, status in sessions)
 
         if action == "sign_in":
             if sessions:
                 raise AccountActionError("This account is already signed in.")
             return phone or ""
 
+        if action == "reconnect":
+            if connected:
+                raise AccountActionError("This account is already connected.")
+            return phone or ""
+
         if action in ("enable", "disable"):
-            if not sessions:
-                raise AccountActionError("Sign in before changing MCP access.")
+            if not connected:
+                raise AccountActionError("Connect this account before changing MCP access.")
             await repository.set_mcp_enabled(account_id, action == "enable")
             await upstream.close()
             return ""
@@ -56,7 +63,7 @@ async def manage_account(account_id: int, action: str) -> str:
             raise ValueError("Unknown Telegram account action.")
 
         await upstream.close()
-        for session_id, session in sessions:
+        for session_id, session, _ in sessions:
             try:
                 async with asyncio.timeout(15), login_client(session) as client:
                     await client(functions.auth.LogOutRequest())

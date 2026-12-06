@@ -70,22 +70,45 @@ class TelegramProcess:
                     "Telegram MCP could not start. Check the backend configuration."
                 ))
 
-    async def current(self) -> ClientSession | None:
-        sessions = await account_sessions()
-        if sessions != self.sessions or (self.task is not None and self.task.done()):
-            await self.close()
-        if not sessions:
-            return None
-        if self.task is None:
-            self.sessions = sessions
-            self.ready = asyncio.get_running_loop().create_future()
-            self.task = asyncio.create_task(self._run(self.ready))
-        assert self.ready is not None
-        try:
-            return await asyncio.wait_for(asyncio.shield(self.ready), timeout=20)
-        except TimeoutError:
-            await self.close()
-            raise RuntimeError("Telegram MCP did not start in time.") from None
+    async def current(
+        self, sessions: dict[str, tuple[int, str]] | None = None
+    ) -> ClientSession | None:
+        if sessions is None:
+            sessions = await account_sessions()
+        attempted: set[frozenset[int]] = set()
+        while sessions:
+            if sessions != self.sessions or (self.task is not None and self.task.done()):
+                await self.close()
+            starting = self.task is None
+            if starting:
+                self.sessions = sessions
+                self.ready = asyncio.get_running_loop().create_future()
+                self.task = asyncio.create_task(self._run(self.ready))
+            assert self.ready is not None
+            selection = frozenset(session_id for session_id, _ in sessions.values())
+            attempted.add(selection)
+            try:
+                client = await asyncio.wait_for(asyncio.shield(self.ready), timeout=20)
+            except (RuntimeError, TimeoutError) as error:
+                await self.close()
+                sessions = await account_sessions()
+                if frozenset(session_id for session_id, _ in sessions.values()) in attempted:
+                    if isinstance(error, TimeoutError):
+                        raise RuntimeError("Telegram MCP did not start in time.") from None
+                    raise
+            else:
+                # Check the selection after startup, when the worker probes every session.
+                if not starting:
+                    return client
+                current_sessions = await account_sessions()
+                if current_sessions == sessions:
+                    return client
+                sessions = current_sessions
+                if frozenset(session_id for session_id, _ in sessions.values()) in attempted:
+                    await self.close()
+                    raise RuntimeError("Telegram account availability changed. Try again.")
+        await self.close()
+        return None
 
 
 upstream = TelegramProcess()
