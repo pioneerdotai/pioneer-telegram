@@ -4,7 +4,6 @@ import re
 import secrets
 from time import time
 
-import reflex as rx
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
@@ -40,26 +39,3 @@ def verified_dev_user(proof: str, reflex_token: str) -> str | None:
     ):
         return None
     return user_id
-
-
-class DevIdentityBridge(rx.Fragment):
-    def add_custom_code(self) -> list[str]:
-        return [
-            """
-if (typeof window !== "undefined") {
-  window.requestTelegramDevIdentity = async (token) => {
-    try {
-      if (!window.__pioneerAppBaseUrl) return "";
-      const app = await getPioneerClient();
-      if (!app) return "";
-      const url = new URL(app.url("/api/pioneer/identity"));
-      url.searchParams.set("reflex_token", token);
-      const response = await fetch(url, { credentials: "omit", cache: "no-store" });
-      return response.ok ? (await response.json()).proof : "";
-    } catch {
-      return "";
-    }
-  };
-}
-"""
-        ]

@@ -4,8 +4,9 @@ from pathlib import Path
 import reflex as rx
 from dotenv import dotenv_values
 
-from telegram.pioneer.dev import PioneerDevPlugin
-from telegram.pioneer.production import PioneerProductionPlugin
+from telegram.pioneer.dev.plugin import PioneerDevPlugin
+from telegram.pioneer.frontend import PioneerFrontendPlugin
+from telegram.pioneer.production.plugin import PioneerProductionPlugin
 
 if "PIONEER_BOOTSTRAP" not in os.environ:
     local_env = dotenv_values(Path(__file__).with_name(".env"))
@@ -27,8 +28,13 @@ config = rx.Config(
     show_built_with_reflex=False,
     db_url=f"sqlite:///{database}",
     async_db_url=f"sqlite+aiosqlite:///{database}",
-    frontend_packages=["@pioneercompany/app-sdk@0.7.1"],
+    frontend_packages=[
+        "@pioneercompany/app-sdk@0.7.1",
+        "@types/react@19.3.3",
+        "typescript@7.0.2",
+    ],
     plugins=[
+        PioneerFrontendPlugin(),
         PioneerDevPlugin(),
         PioneerProductionPlugin(),
         rx.plugins.SitemapPlugin(),

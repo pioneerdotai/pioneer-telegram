@@ -1,17 +1,12 @@
 import reflex as rx
 
-from telegram.pioneer.client import PioneerClient
-from telegram.pioneer.dev_identity import DevIdentityBridge
-from telegram.pioneer.theme import PioneerTheme
-from telegram.pioneer.view import AppViewBridge, app_view_bar
+from telegram.pioneer.client import PioneerBrowser
+from telegram.pioneer.view import app_view_bar
 
 
 def layout(content: rx.Component) -> rx.Component:
     return rx.vstack(
-        PioneerClient.create(),
-        PioneerTheme.create(),
-        AppViewBridge.create(),
-        DevIdentityBridge.create(),
+        PioneerBrowser.create(),
         app_view_bar(),
         rx.hstack(
             rx.el.main(

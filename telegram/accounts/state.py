@@ -17,7 +17,7 @@ from telethon.errors import (
 from telegram.accounts.repository import AccountRow, list_accounts
 from telegram.accounts.service import AccountActionError, manage_account, save_account
 from telegram.mcp.process import start_session_observers
-from telegram.pioneer.dev_identity import verified_dev_user
+from telegram.pioneer.dev.identity import verified_dev_user
 from telegram.sessions.client import login_client
 
 

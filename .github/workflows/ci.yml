@@ -40,3 +40,5 @@ jobs:
           uv run --no-sync alembic downgrade base
       - name: Build production frontend
         run: uv run --no-sync reflex export --frontend-only --no-zip
+      - name: Check browser bridge types
+        run: .web/node_modules/.bin/tsc --project frontend/tsconfig.json --noEmit

@@ -1,6 +1,7 @@
 import json
 
 import reflex as rx
+from reflex_base.vars.function import FunctionStringVar
 
 
 PLACEMENTS = (
@@ -9,68 +10,9 @@ PLACEMENTS = (
     ("fullscreen", "Expand app", "maximize-2"),
 )
 
-
-class AppViewBridge(rx.Fragment):
-    def add_custom_code(self) -> list[str]:
-        return [
-            """
-if (typeof window !== "undefined") {
-  window.telegramAppView = {
-    async move(placement) {
-      try {
-        const app = await getPioneerClient();
-        if (!app) return "";
-        await app.view.setPlacement(placement);
-        return placement;
-      } catch {
-        return "";
-      }
-    },
-    async close() {
-      try {
-        const app = await getPioneerClient();
-        if (!app) return false;
-        app.view.close();
-        return true;
-      } catch {
-        return false;
-      }
-    },
-  };
-}
-"""
-        ]
-
-
-class AppViewState(rx.State):
-    placement: str = "fullscreen"
-    moving: bool = False
-    error: str = ""
-
-    @rx.event
-    def move(self, placement: str):
-        if self.moving or placement == self.placement or placement not in (
-            "bottom", "right", "fullscreen",
-        ):
-            return
-        self.moving = True
-        self.error = ""
-        return rx.call_script(
-            f"window.telegramAppView.move({json.dumps(placement)})",
-            callback=AppViewState.move_finished,
-        )
-
-    @rx.event
-    def move_finished(self, placement: str):
-        self.moving = False
-        if placement in ("bottom", "right", "fullscreen"):
-            self.placement = placement
-        else:
-            self.error = "Could not move the app in Pioneer."
-
-    @rx.event
-    def close_finished(self, success: bool):
-        self.error = "" if success else "Could not close the app in Pioneer."
+placement = rx.client_state("fullscreen", name="telegramViewPlacement")
+moving = rx.client_state(False, name="telegramViewMoving")
+error = rx.client_state("", name="telegramViewError")
 
 
 def app_view_bar() -> rx.Component:
@@ -84,7 +26,7 @@ def app_view_bar() -> rx.Component:
                         variant="ghost",
                         margin="0",
                         padding="var(--space-1)",
-                        disabled=AppViewState.moving,
+                        disabled=moving.value,
                     ),
                     as_child=True,
                 ),
@@ -94,12 +36,15 @@ def app_view_bar() -> rx.Component:
                             rx.icon(icon, size=12, aria_hidden="true"),
                             label,
                             rx.cond(
-                                AppViewState.placement == placement,
+                                placement.value == value,
                                 rx.icon("check", size=12, margin_left="auto", aria_hidden="true"),
                             ),
-                            on_select=AppViewState.move(placement),
+                            disabled=moving.value,
+                            on_select=FunctionStringVar.create(
+                                f"() => window.telegramAppView?.move({json.dumps(value)})"
+                            ),
                         )
-                        for placement, label, icon in PLACEMENTS
+                        for value, label, icon in PLACEMENTS
                     ),
                     align="start",
                 ),
@@ -110,9 +55,7 @@ def app_view_bar() -> rx.Component:
                 variant="ghost",
                 margin="0",
                 padding="var(--space-1)",
-                on_click=rx.call_script(
-                    "window.telegramAppView.close()", callback=AppViewState.close_finished,
-                ),
+                on_click=FunctionStringVar.create("() => window.telegramAppView?.close()"),
             ),
             spacing="1",
             align="center",
@@ -120,9 +63,6 @@ def app_view_bar() -> rx.Component:
             padding="var(--space-1) var(--space-2)",
             border_bottom="1px solid var(--pioneer-border, var(--gray-a5))",
         ),
-        rx.cond(
-            AppViewState.error != "",
-            rx.callout(AppViewState.error, color_scheme="red", role="alert"),
-        ),
+        rx.cond(error.value != "", rx.callout(error.value, color_scheme="red", role="alert")),
         width="100%",
     )

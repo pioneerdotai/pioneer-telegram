@@ -18,7 +18,7 @@ def account_card(account: rx.Var[AccountRow]) -> rx.Component:
         rx.context_menu.trigger(
             rx.card(
                 rx.flex(
-                    rx.text(account["phone"], size="3", weight="bold"),
+                    rx.text(account["phone"], size="4", weight="bold"),
                     rx.badge(
                         account["status"],
                         radius="full",
@@ -32,7 +32,7 @@ def account_card(account: rx.Var[AccountRow]) -> rx.Component:
                         ),
                     ),
                     width="100%",
-                    align="center",
+                    align="start",
                     justify="between",
                 ),
                 rx.text(

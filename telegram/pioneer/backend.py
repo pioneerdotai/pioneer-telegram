@@ -15,7 +15,7 @@ from starlette.routing import Route
 from telegram.mcp.process import start_session_observers, upstream
 from telegram.mcp.server import MCP_PATH, McpEndpoint, transport, watch_tool_catalogs
 from telegram.pioneer.auth import PioneerViewAuth
-from telegram.pioneer.dev_identity import dev_identity
+from telegram.pioneer.dev.identity import dev_identity
 
 
 @asynccontextmanager
