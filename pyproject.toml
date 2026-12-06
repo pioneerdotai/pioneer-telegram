@@ -15,4 +15,4 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-telegram-mcp = { git = "https://github.com/chigwell/telegram-mcp.git", rev = "cc61ccdae4175da469c75b189ef80bf293516883" }
+telegram-mcp = { git = "https://github.com/chigwell/telegram-mcp.git" }
