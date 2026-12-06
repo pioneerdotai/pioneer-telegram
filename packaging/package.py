@@ -72,7 +72,11 @@ def main() -> None:
         ignore = shutil.ignore_patterns("__pycache__", "*.pyc")
         for directory in ("telegram", "alembic"):
             shutil.copytree(ROOT / directory, runtime / directory, ignore=ignore)
-        shutil.copytree(ROOT / "assets", stage / "assets", ignore=shutil.ignore_patterns("external"))
+        for theme in ("light", "dark"):
+            icon = Path(manifest["icon"][theme])
+            destination = stage / icon
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / icon, destination)
         shutil.copyfile(ROOT / ".mcp.json", stage / ".mcp.json")
         for directory in ("build/client", "backend"):
             shutil.copytree(args.web / directory, runtime / ".web" / directory)
