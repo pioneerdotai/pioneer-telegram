@@ -1,0 +1,18 @@
+*.py[cod]
+.states
+.web
+/.data/
+/.env
+/credential.json
+assets/external/
+*.db
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv

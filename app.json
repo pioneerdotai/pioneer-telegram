@@ -1,0 +1,18 @@
+{
+  "slug": "telegram",
+  "name": "Telegram",
+  "version": "0.1.0",
+  "shortDescription": "Connect Telegram accounts and use Telegram tools in Pioneer threads.",
+  "developer": { "name": "Pioneer" },
+  "icon": { "light": "./assets/logo-light.png", "dark": "./assets/logo-dark.png" },
+  "categories": ["communication"],
+  "mcp": { "config": ".mcp.json" },
+  "runtime": {
+    "environment": "python",
+    "cwd": "runtime",
+    "command": ["uv", "run", "--locked", "reflex", "run", "--env", "prod", "--single-port", "--backend-port", "3000"],
+    "port": 3000,
+    "readiness": { "path": "/healthz" }
+  },
+  "ui": { "path": "/" }
+}

@@ -1,0 +1,66 @@
+.radix-themes[data-accent-color="gray"] {
+  --gray-1: #fcfcfc;
+  --gray-2: #f9f9f9;
+  --gray-3: #f0f0f0;
+  --gray-4: #e8e8e8;
+  --gray-5: #e1e1e1;
+  --gray-6: #d9d9d9;
+  --gray-7: #cecece;
+  --gray-8: #bbb;
+  --gray-9: #171717;
+  --gray-10: #2e2e2e;
+  --gray-11: #636363;
+  --gray-12: #1f1f1f;
+
+  --gray-a1: #00000003;
+  --gray-a2: #00000006;
+  --gray-a3: #0000000f;
+  --gray-a4: #00000017;
+  --gray-a5: #0000001e;
+  --gray-a6: #00000026;
+  --gray-a7: #00000031;
+  --gray-a8: #00000044;
+  --gray-a9: #000000e8;
+  --gray-a10: #000000d1;
+  --gray-a11: #0000009c;
+  --gray-a12: #000000e0;
+
+  --gray-contrast: #fafafa;
+  --gray-surface: #f8f8f8cc;
+  --gray-indicator: var(--gray-9);
+  --gray-track: var(--gray-9);
+}
+
+:is(.dark, .dark-theme) .radix-themes[data-accent-color="gray"]:not(.light, .light-theme),
+.radix-themes[data-accent-color="gray"]:is(.dark, .dark-theme) {
+  --gray-1: #0a0a0a;
+  --gray-2: #161616;
+  --gray-3: #232323;
+  --gray-4: #2e2e2e;
+  --gray-5: #383838;
+  --gray-6: #444;
+  --gray-7: #545454;
+  --gray-8: #696969;
+  --gray-9: #d4d4d4;
+  --gray-10: #cacaca;
+  --gray-11: #b7b7b7;
+  --gray-12: #dfdfdf;
+
+  --gray-a1: #00000000;
+  --gray-a2: #ffffff0c;
+  --gray-a3: #ffffff1a;
+  --gray-a4: #ffffff25;
+  --gray-a5: #ffffff30;
+  --gray-a6: #ffffff3c;
+  --gray-a7: #ffffff4d;
+  --gray-a8: #ffffff63;
+  --gray-a9: #ffffffd2;
+  --gray-a10: #ffffffc8;
+  --gray-a11: #ffffffb4;
+  --gray-a12: #ffffffde;
+
+  --gray-contrast: #171717;
+  --gray-surface: #22222280;
+  --gray-indicator: var(--gray-9);
+  --gray-track: var(--gray-9);
+}

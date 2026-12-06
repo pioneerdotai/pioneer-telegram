@@ -1,0 +1,18 @@
+[project]
+name = "pioneer-telegram"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "mcp>=1,<2",
+    "pioneer-app-sdk==0.1.0",
+    "python-dotenv>=1,<2",
+    "reflex[db]>=0.11.0",
+    "starlette>=1,<2",
+    "telegram-mcp",
+    "telethon>=1.44,<2",
+]
+
+[tool.uv.sources]
+telegram-mcp = { git = "https://github.com/chigwell/telegram-mcp.git", rev = "cc61ccdae4175da469c75b189ef80bf293516883" }
