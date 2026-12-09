@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "shortDescription": "Connect Telegram accounts and use Telegram tools in Pioneer threads.",
   "developer": { "name": "Pioneer" },
-  "icon": { "light": "./assets/logo-light.png", "dark": "./assets/logo-dark.png" },
+  "icon": { "light": "./assets/app-icon.png", "dark": "./assets/app-icon.png" },
   "categories": ["communication"],
   "mcp": { "config": ".mcp.json" },
   "runtime": {
