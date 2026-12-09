@@ -78,6 +78,7 @@ def main() -> None:
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / icon, destination)
         shutil.copyfile(ROOT / ".mcp.json", stage / ".mcp.json")
+        shutil.copytree(ROOT / manifest["skills"], stage / manifest["skills"], ignore=ignore)
         for directory in ("build/client", "backend"):
             shutil.copytree(args.web / directory, runtime / ".web" / directory)
         shutil.copyfile(args.web / "routes.json", runtime / ".web/routes.json")
