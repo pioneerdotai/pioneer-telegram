@@ -160,3 +160,40 @@ jobs:
           if jq -e '.isDraft' "$RUNNER_TEMP/release.json" >/dev/null; then
             gh release edit "$TAG" --draft=false --latest
           fi
+
+  registry:
+    name: Publish signed package to Pioneer Registry
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: telegram-package
+          path: candidate
+      - name: Install PAS
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            https://github.com/pioneerdotai/pas/releases/download/v0.2.0/pas-linux-x64 \
+            --output "$RUNNER_TEMP/pas"
+          printf '%s  %s\n' b54aadbddf0b348dbd8946571572b1de9036f4be50b2385abcf7d8bed9aecdec "$RUNNER_TEMP/pas" | sha256sum --check
+          chmod 755 "$RUNNER_TEMP/pas"
+      - name: Verify and publish archive
+        env:
+          TAG: ${{ github.ref_name }}
+          PAS_SIGNING_KEY: ${{ secrets.PAS_SIGNING_KEY }}
+          PAS_DEVELOPER: pioneer
+          PIONEER_APPS_REGISTRY_URL: https://registry.getpioneer.dev/apps
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${PAS_SIGNING_KEY:-}" ]]; then
+            echo 'Add the app-specific PAS_SIGNING_KEY repository secret before publishing.' >&2
+            exit 1
+          fi
+          cd candidate
+          archive="telegram-${TAG#v}.tar.gz"
+          sha256sum --check "$archive.sha256"
+          "$RUNNER_TEMP/pas" publish "$archive"
