@@ -132,11 +132,11 @@ Here is the summary of your unread Telegram messages:
 
 ### 🚨 Action Required / Mentions
 - **Backend Engineering Core** (3 unread):
-  - **Bob** mentioned you: requested that you verify the database migration for v2.14 staging deployment before production rollout.
+- **Bob** mentioned you: requested that you verify the database migration for v2.14 staging deployment before production rollout.
 
 ### 💬 Direct Messages
 - **Alice Smith** (2 unread):
-  - Inquiring if you are available for a 10-minute sync today at 11:00 AM.
+- Inquiring if you are available for a 10-minute sync today at 11:00 AM.
 
 *(Note: Messages remain marked as unread in your Telegram client.)*
 ```
