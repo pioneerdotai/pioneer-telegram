@@ -1,6 +1,6 @@
 ---
 name: draft-replies-without-sending
-description: Draft a reply to a Telegram conversation for review or save it in Telegram when the user asks for a saved draft.
+description: Review recent conversation context and produce a draft for human approval or place it in the Telegram client's input box as a draft.
 ---
 
 # Draft Replies Without Sending

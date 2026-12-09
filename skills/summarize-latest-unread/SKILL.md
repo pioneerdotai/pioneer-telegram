@@ -1,6 +1,6 @@
 ---
 name: summarize-latest-unread
-description: Draft a reply to a Telegram conversation for review or save it in Telegram when the user asks for a saved draft.
+description: Get an executive briefing of all unread messages across direct chats and channels without marking them as read.
 ---
 
 # Summarize Latest Unread Messages

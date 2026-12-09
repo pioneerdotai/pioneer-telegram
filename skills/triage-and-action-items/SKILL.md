@@ -1,6 +1,6 @@
 ---
 name: triage-and-action-items
-description: Summarize unread Telegram chats or extract requests, blockers, and action items from recent messages.
+description: Scan active conversations for urgent questions, blockers, and assigned tasks, categorized by urgency.
 ---
 
 # Triage and Action Items Extraction

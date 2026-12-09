@@ -1,6 +1,6 @@
 ---
 name: search-chat-and-summarize-context
-description: Find messages in a Telegram chat and summarize the conversation around a result.
+description: Search message history across or within specific chats and reconstruct surrounding conversational context.
 ---
 
 # Search Chat and Summarize Context
